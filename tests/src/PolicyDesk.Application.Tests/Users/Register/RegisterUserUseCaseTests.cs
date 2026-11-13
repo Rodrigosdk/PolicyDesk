@@ -30,7 +30,7 @@ public class RegisterUserUseCaseTests
         var result = await useCase.ExecuteAsync(request);
 
         result.ShouldNotBeNull();
-        result.Id.ShouldNotBe(Guid.Empty);
+        result.Nome.ShouldBe(request.Nome);
     }
 
     [Fact(DisplayName = nameof(Deve_LancarValidacao_Quando_JaExistirUsuarioAtivoComMesmoEmail))]
@@ -58,7 +58,7 @@ public class RegisterUserUseCaseTests
 
         var result = await useCase.ExecuteAsync(request);
 
-        result.Id.ShouldBe(inactiveUser.Id);
+        result.Nome.ShouldBe(inactiveUser.Name);
         inactiveUser.Active.ShouldBeTrue();
         inactiveUser.DeactivatedAt.ShouldBeNull();
     }
@@ -90,7 +90,7 @@ public class RegisterUserUseCaseTests
 
         var result = await useCase.ExecuteAsync(request);
 
-        result.Id.ShouldNotBe(inactiveUser.Id);
+        result.Nome.ShouldBe(request.Nome);
         inactiveUser.Active.ShouldBeFalse();
     }
 

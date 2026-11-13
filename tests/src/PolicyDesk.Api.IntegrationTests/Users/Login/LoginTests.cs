@@ -88,8 +88,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         var request = RequestUserJsonBuilder.Build();
         var response = await PostWithoutToken(RegisterUri, request);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = await response.Content.ReadFromJsonAsync<ResponseCreatedJson>(TestJson.Options);
-        created.ShouldNotBeNull();
+        var created = await FindActiveByEmail(request.Email.ToLowerInvariant());
         return (created.Id, request);
     }
 

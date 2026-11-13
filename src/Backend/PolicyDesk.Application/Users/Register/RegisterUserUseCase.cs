@@ -22,7 +22,7 @@ internal class RegisterUserUseCase(
     BusinessClock clock,
     ILogger<RegisterUserUseCase> logger) : IRegisterUserUseCase
 {
-    public async Task<ResponseCreatedJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
+    public async Task<ResponseRegisteredUserJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
     {
         Validate(request);
 
@@ -44,10 +44,10 @@ internal class RegisterUserUseCase(
         await unitOfWork.CommitAsync(cancellationToken);
         logger.UserRegistered(user.Id);
 
-        return new ResponseCreatedJson { Id = user.Id };
+        return new ResponseRegisteredUserJson { Nome = request.Nome};
     }
 
-    private async Task<ResponseCreatedJson> ReactivateAsync(User user, string password, CancellationToken cancellationToken)
+    private async Task<ResponseRegisteredUserJson> ReactivateAsync(User user, string password, CancellationToken cancellationToken)
     {
         if (!passwordHashing.VerifyPassword(password, user.Password))
         {
@@ -58,7 +58,7 @@ internal class RegisterUserUseCase(
         await unitOfWork.CommitAsync(cancellationToken);
         logger.UserReactivated(user.Id);
 
-        return new ResponseCreatedJson { Id = user.Id };
+        return new ResponseRegisteredUserJson {Nome = user.Name};
     }
 
     private static void Validate(RequestUserJson request)

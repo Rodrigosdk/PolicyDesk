@@ -5,5 +5,5 @@ namespace PolicyDesk.Application.Users.Register;
 
 public interface IRegisterUserUseCase
 {
-    public Task<ResponseCreatedJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default);
+    public Task<ResponseRegisteredUserJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default);
 }
