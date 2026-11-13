@@ -36,7 +36,7 @@ public class RegisterUserUseCaseTests
         var useCase = CreateUseCase(emailInUse: true);
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS);
@@ -103,7 +103,7 @@ public class RegisterUserUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(3);
             errorMessage.ShouldContain(ResourcesMessageException.USER_NAME_REQUIRED);
@@ -117,7 +117,7 @@ public class RegisterUserUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(expectedError);

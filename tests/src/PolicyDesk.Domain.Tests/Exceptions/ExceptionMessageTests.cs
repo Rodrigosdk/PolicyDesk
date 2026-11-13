@@ -15,7 +15,7 @@ public class ExceptionMessageTests
         var exception = new ErrorOnValidationException(errors);
 
         exception.Message.ShouldBe($"{ResourcesMessageException.POLICYHOLDER_NAME_REQUIRED}; {ResourcesMessageException.INVALID_PHONE}");
-        exception.GetErrors().ShouldBe(errors);
+        exception.GetErrorMessages().ShouldBe(errors);
     }
 
     [Fact(DisplayName = nameof(Deve_UsarOErroComoMensagem_Quando_ValidacaoTiverUmErro))]
@@ -25,7 +25,7 @@ public class ExceptionMessageTests
         var exception = new ErrorOnValidationException(ResourcesMessageException.INVALID_CPF);
 
         exception.Message.ShouldBe(ResourcesMessageException.INVALID_CPF);
-        exception.GetErrors().ShouldBe([ResourcesMessageException.INVALID_CPF]);
+        exception.GetErrorMessages().ShouldBe([ResourcesMessageException.INVALID_CPF]);
     }
 
     [Fact(DisplayName = nameof(Deve_ExporAMensagem_Quando_RecursoNaoForEncontrado))]

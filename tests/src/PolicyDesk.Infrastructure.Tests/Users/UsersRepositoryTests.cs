@@ -128,7 +128,7 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         await new UnitOfWork(firstRequest).CommitAsync();
         var exception = await Should.ThrowAsync<ErrorOnValidationException>(() => new UnitOfWork(secondRequest).CommitAsync());
 
-        exception.GetErrors().ShouldBe([ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS]);
+        exception.GetErrorMessages().ShouldBe([ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS]);
         await using var verificationContext = Fixture.CreateDbContext();
         (await CreateRepository(verificationContext).GetByIdAsync(first.Id)).ShouldNotBeNull();
         (await CreateRepository(verificationContext).GetByIdAsync(second.Id)).ShouldBeNull();

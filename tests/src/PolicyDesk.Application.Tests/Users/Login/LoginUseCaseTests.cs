@@ -66,7 +66,7 @@ public class LoginUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build(email: " ", password: "")).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(2);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_EMAIL);

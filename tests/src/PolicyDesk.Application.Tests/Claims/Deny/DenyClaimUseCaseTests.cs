@@ -46,7 +46,7 @@ public class DenyClaimUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(Guid.NewGuid(), request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(FieldLimits.DenialReasonTooLong);

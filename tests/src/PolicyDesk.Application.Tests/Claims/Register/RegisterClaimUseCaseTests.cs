@@ -62,7 +62,7 @@ public class RegisterClaimUseCaseTests
         var useCase = CreateUseCase(policy);
 
         var exception = await useCase.ExecuteAsync(policy.Id, RequestClaimJsonBuilder.Build(occurredOn: today.AddDays(dayOffset))).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.CLAIM_DATE_OUTSIDE_POLICY_PERIOD);
@@ -77,7 +77,7 @@ public class RegisterClaimUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(Guid.NewGuid(), request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.CLAIM_OCCURRENCE_DATE_IN_FUTURE);
@@ -93,7 +93,7 @@ public class RegisterClaimUseCaseTests
         var useCase = CreateUseCase(policy, clock: BusinessClockBuilder.Build(BusinessClockBuilder.LateEveningUtcNow));
 
         var exception = await useCase.ExecuteAsync(policy.Id, request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.CLAIM_OCCURRENCE_DATE_IN_FUTURE);
@@ -190,7 +190,7 @@ public class RegisterClaimUseCaseTests
         var useCase = CreateUseCase(policy);
 
         var exception = await useCase.ExecuteAsync(policy.Id, request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(FieldLimits.DescriptionTooLong);

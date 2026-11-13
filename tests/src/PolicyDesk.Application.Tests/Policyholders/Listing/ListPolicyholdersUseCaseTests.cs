@@ -55,7 +55,7 @@ public class ListPolicyholdersUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ListAsync(new RequestPaginationJson { Pagina = 0 }).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_PAGE);

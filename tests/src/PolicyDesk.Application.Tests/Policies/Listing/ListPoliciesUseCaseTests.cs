@@ -59,7 +59,7 @@ public class ListPoliciesUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ListAsync(null, (StatusApolice)999, FirstPage).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_POLICY_STATUS);
@@ -78,7 +78,7 @@ public class ListPoliciesUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ListAsync(null, null, new RequestPaginationJson { Pagina = page, TamanhoPagina = pageSize }).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(expectedErrorCount);
             errorMessage.Contains(ResourcesMessageException.INVALID_PAGE).ShouldBe(invalidPage);
