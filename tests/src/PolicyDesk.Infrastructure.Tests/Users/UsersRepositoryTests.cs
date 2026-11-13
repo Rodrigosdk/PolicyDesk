@@ -92,35 +92,6 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         result.Active.ShouldBeFalse();
     }
 
-    [Fact(DisplayName = nameof(Deve_RetornarUltimoUsuarioInativado_Quando_BuscarInativoPorEmail))]
-    [Trait("Infrastructure", "UsersRepository - Consulta")]
-    public async Task Deve_RetornarUltimoUsuarioInativado_Quando_BuscarInativoPorEmail()
-    {
-        await using var dbContext = Fixture.CreateDbContext();
-        var older = UserBuilder.Build();
-        older.Deactivate();
-        await SaveUser(dbContext, older);
-        var newer = UserBuilder.Build(email: older.Email);
-        newer.Deactivate();
-        await SaveUser(dbContext, newer);
-
-        var result = await CreateRepository(dbContext).GetLatestInactiveByEmailForUpdateAsync(older.Email);
-
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe(newer.Id);
-        result.DeactivatedAt.ShouldNotBeNull();
-    }
-
-    [Fact(DisplayName = nameof(Deve_RetornarNulo_Quando_BuscarInativoPorEmailDeUsuarioAtivo))]
-    [Trait("Infrastructure", "UsersRepository - Consulta")]
-    public async Task Deve_RetornarNulo_Quando_BuscarInativoPorEmailDeUsuarioAtivo()
-    {
-        await using var dbContext = Fixture.CreateDbContext();
-        var user = await SaveUser(dbContext);
-
-        (await CreateRepository(dbContext).GetLatestInactiveByEmailForUpdateAsync(user.Email)).ShouldBeNull();
-    }
-
     [Fact(DisplayName = nameof(Deve_IndicarEmailEmUso_Quando_ExistirUsuarioAtivoComMesmoEmail))]
     [Trait("Infrastructure", "UsersRepository - Email")]
     public async Task Deve_IndicarEmailEmUso_Quando_ExistirUsuarioAtivoComMesmoEmail()

@@ -1,15 +1,10 @@
-using CommonTestUtilities.Entities;
-using CommonTestUtilities.Generators;
 using CommonTestUtilities.Loggers;
 using CommonTestUtilities.Repositories;
 using CommonTestUtilities.Repositories.Users;
 using CommonTestUtilities.Requests;
 using CommonTestUtilities.Security;
-using CommonTestUtilities.Time;
 using PolicyDesk.Application.Users.Register;
 using PolicyDesk.Communication.Requests;
-using PolicyDesk.Domain.Entities;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
@@ -46,52 +41,6 @@ public class RegisterUserUseCaseTests
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS);
         });
-    }
-
-    [Fact(DisplayName = nameof(Deve_ReativarUsuario_Quando_InativadoHaMenosDe30DiasESenhaConferir))]
-    [Trait("Application", "Users - Register")]
-    public async Task Deve_ReativarUsuario_Quando_InativadoHaMenosDe30DiasESenhaConferir()
-    {
-        var (inactiveUser, password) = CreateInactiveUser();
-        var request = RequestUserJsonBuilder.Build(email: inactiveUser.Email, password: password);
-        var useCase = CreateUseCase(inactiveUser: inactiveUser, validPassword: password, clock: ClockAfter(days: 29));
-
-        var result = await useCase.ExecuteAsync(request);
-
-        result.Nome.ShouldBe(inactiveUser.Name);
-        inactiveUser.Active.ShouldBeTrue();
-        inactiveUser.DeactivatedAt.ShouldBeNull();
-    }
-
-    [Fact(DisplayName = nameof(Deve_LancarValidacaoSemReativar_Quando_InativadoHaMenosDe30DiasESenhaNaoConferir))]
-    [Trait("Application", "Users - Register")]
-    public async Task Deve_LancarValidacaoSemReativar_Quando_InativadoHaMenosDe30DiasESenhaNaoConferir()
-    {
-        var (inactiveUser, _) = CreateInactiveUser();
-        var request = RequestUserJsonBuilder.Build(email: inactiveUser.Email);
-        var useCase = CreateUseCase(inactiveUser: inactiveUser, clock: ClockAfter(days: 29));
-
-        var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
-        {
-            errorMessage.Count.ShouldBe(1);
-            errorMessage.ShouldContain(ResourcesMessageException.USER_INVALID_CREDENTIALS);
-        });
-        inactiveUser.Active.ShouldBeFalse();
-    }
-
-    [Fact(DisplayName = nameof(Deve_RegistrarNovoUsuario_Quando_InativadoHaMaisDe30Dias))]
-    [Trait("Application", "Users - Register")]
-    public async Task Deve_RegistrarNovoUsuario_Quando_InativadoHaMaisDe30Dias()
-    {
-        var (inactiveUser, password) = CreateInactiveUser();
-        var request = RequestUserJsonBuilder.Build(email: inactiveUser.Email, password: password);
-        var useCase = CreateUseCase(inactiveUser: inactiveUser, validPassword: password, clock: ClockAfter(days: 31));
-
-        var result = await useCase.ExecuteAsync(request);
-
-        result.Nome.ShouldBe(request.Nome);
-        inactiveUser.Active.ShouldBeFalse();
     }
 
     [Theory(DisplayName = nameof(Deve_LancarValidacao_Quando_NomeForVazio))]
@@ -175,43 +124,18 @@ public class RegisterUserUseCaseTests
         });
     }
 
-    private static (User User, string Password) CreateInactiveUser()
-    {
-        var password = PasswordGenerator.Generate();
-        var user = UserBuilder.Build();
-        user.Deactivate();
-        return (user, password);
-    }
-
-    private static BusinessClock ClockAfter(int days) =>
-        BusinessClockBuilder.Build(DateTimeOffset.UtcNow.AddDays(days));
-
-    private static RegisterUserUseCase CreateUseCase(
-        bool emailInUse = false,
-        User? inactiveUser = null,
-        string? validPassword = null,
-        BusinessClock? clock = null)
+    private static RegisterUserUseCase CreateUseCase(bool emailInUse = false)
     {
         var usersReadOnlyRepositoryBuilder = new UsersReadOnlyRepositoryBuilder();
-        var usersUpdateOnlyRepositoryBuilder = new UsersUpdateOnlyRepositoryBuilder();
-        var passwordHashingBuilder = new PasswordHashingBuilder();
 
         if (emailInUse)
             usersReadOnlyRepositoryBuilder.ExistActiveWithEmail();
 
-        if (inactiveUser is not null)
-            usersUpdateOnlyRepositoryBuilder.GetLatestInactiveByEmailForUpdate(inactiveUser);
-
-        if (validPassword is not null)
-            passwordHashingBuilder.VerifyPassword(validPassword);
-
         return new RegisterUserUseCase(
             UsersWriteOnlyRepositoryBuilder.Build(),
             usersReadOnlyRepositoryBuilder.Build(),
-            usersUpdateOnlyRepositoryBuilder.Build(),
-            passwordHashingBuilder.Build(),
+            new PasswordHashingBuilder().Build(),
             UnitOfWorkBuilder.Build(),
-            clock ?? BusinessClockBuilder.Build(),
             LoggerBuilder.Build<RegisterUserUseCase>());
     }
 }

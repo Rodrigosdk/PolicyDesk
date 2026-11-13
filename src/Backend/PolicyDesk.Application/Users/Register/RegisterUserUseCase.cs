@@ -6,7 +6,6 @@ using PolicyDesk.Domain.Entities;
 using PolicyDesk.Domain.Repositories;
 using PolicyDesk.Domain.Repositories.Users;
 using PolicyDesk.Domain.Security.PasswordHashing;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
@@ -16,10 +15,8 @@ namespace PolicyDesk.Application.Users.Register;
 internal class RegisterUserUseCase(
     IUsersWriteOnlyRepository usersWriteOnlyRepository,
     IUsersReadOnlyRepository usersReadOnlyRepository,
-    IUsersUpdateOnlyRepository usersUpdateOnlyRepository,
     IPasswordHashing passwordHashing,
     IUnitOfWork unitOfWork,
-    BusinessClock clock,
     ILogger<RegisterUserUseCase> logger) : IRegisterUserUseCase
 {
     public async Task<ResponseRegisteredUserJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
@@ -32,12 +29,6 @@ internal class RegisterUserUseCase(
             throw new ErrorOnValidationException(ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS);
         }
 
-        var inactiveUser = await usersUpdateOnlyRepository.GetLatestInactiveByEmailForUpdateAsync(email, cancellationToken);
-        if (inactiveUser is not null && inactiveUser.CanBeReactivated(clock.UtcNow))
-        {
-            return await ReactivateAsync(inactiveUser, request.Senha, cancellationToken);
-        }
-
         var user = User.Create(request.Nome, email, passwordHashing.HashPassword(request.Senha));
 
         await usersWriteOnlyRepository.AddAsync(user);
@@ -45,20 +36,6 @@ internal class RegisterUserUseCase(
         logger.UserRegistered(user.Id);
 
         return new ResponseRegisteredUserJson { Nome = request.Nome};
-    }
-
-    private async Task<ResponseRegisteredUserJson> ReactivateAsync(User user, string password, CancellationToken cancellationToken)
-    {
-        if (!passwordHashing.VerifyPassword(password, user.Password))
-        {
-            throw new ErrorOnValidationException(ResourcesMessageException.USER_INVALID_CREDENTIALS);
-        }
-
-        user.Reactivate();
-        await unitOfWork.CommitAsync(cancellationToken);
-        logger.UserReactivated(user.Id);
-
-        return new ResponseRegisteredUserJson {Nome = user.Name};
     }
 
     private static void Validate(RequestUserJson request)

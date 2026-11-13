@@ -18,12 +18,5 @@ public class UsersUpdateOnlyRepositoryBuilder
         _mock.Setup(repository => repository.GetByIdIncludingInactiveAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(user);
     }
 
-    public void GetLatestInactiveByEmailForUpdate(User user)
-    {
-        _mock
-            .Setup(repository => repository.GetLatestInactiveByEmailForUpdateAsync(user.Email, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(user);
-    }
-
     public IUsersUpdateOnlyRepository Build() => _mock.Object;
 }
