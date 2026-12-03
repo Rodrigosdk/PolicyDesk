@@ -120,7 +120,7 @@ public class UnitOfWorkTests(PostgreSqlInfrastructureFixture fixture) : Policyho
         await new UnitOfWork(firstRequest).CommitAsync();
         var exception = await Should.ThrowAsync<ErrorOnValidationException>(() => new UnitOfWork(secondRequest).CommitAsync());
 
-        exception.GetErrors().ShouldBe([ResourcesMessageException.POLICYHOLDER_ACTIVE_EMAIL_EXISTS]);
+        exception.GetErrorMessages().ShouldBe([ResourcesMessageException.POLICYHOLDER_ACTIVE_EMAIL_EXISTS]);
         await using var verificationContext = Fixture.CreateDbContext();
         var savedSecond = await verificationContext.Policyholders.IgnoreQueryFilters().AsNoTracking().SingleAsync(p => p.Id == second.Id);
         savedSecond.Email.ShouldBe(second.Email);

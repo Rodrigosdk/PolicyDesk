@@ -53,7 +53,7 @@ public class RegisterPolicyUseCaseTests
         var useCase = CreateUseCase(policyholder);
 
         var exception = await useCase.ExecuteAsync(RequestPolicyJsonBuilder.Build(policyholder.Id)).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.POLICYHOLDER_INACTIVE);
@@ -92,7 +92,7 @@ public class RegisterPolicyUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(FieldLimits.DescriptionTooLong);

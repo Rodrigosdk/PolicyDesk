@@ -1,9 +1,7 @@
 using System.Net;
-using System.Net.Http.Json;
 using CommonTestUtilities.Requests;
 using Microsoft.EntityFrameworkCore;
 using PolicyDesk.Communication.Requests;
-using PolicyDesk.Communication.Responses;
 using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Infrastructure.Security.PasswordHashing;
@@ -22,9 +20,7 @@ public class RegisterUserTests(PolicyDeskApplicationFactory factory) : UsersTest
         var response = await PostWithoutToken(RegisterUri, request);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = await response.Content.ReadFromJsonAsync<ResponseCreatedJson>(TestJson.Options);
-        created.ShouldNotBeNull();
-        var saved = await FindById(created.Id);
+        var saved = await FindActiveByEmail(request.Email.ToLowerInvariant());
         saved.Active.ShouldBeTrue();
         saved.Name.ShouldBe(request.Nome.Trim());
         saved.Email.ShouldBe(request.Email.ToLowerInvariant());
@@ -60,37 +56,23 @@ public class RegisterUserTests(PolicyDeskApplicationFactory factory) : UsersTest
         (await CountByEmail(existing.Email.ToLowerInvariant())).ShouldBe(1);
     }
 
-    [Fact(DisplayName = nameof(Deve_ReativarUsuario_Quando_EmailForDeUsuarioInativadoRecentementeESenhaConferir))]
+    [Fact(DisplayName = nameof(Deve_CadastrarNovoUsuarioSemReativar_Quando_EmailForDeUsuarioInativo))]
     [Trait("Integration", "Users - Cadastro")]
-    public async Task Deve_ReativarUsuario_Quando_EmailForDeUsuarioInativadoRecentementeESenhaConferir()
+    public async Task Deve_CadastrarNovoUsuarioSemReativar_Quando_EmailForDeUsuarioInativo()
     {
         var original = RequestUserJsonBuilder.Build();
-        var userId = await RegisterAndDeactivate(original);
+        var inactiveUserId = await RegisterAndDeactivate(original);
 
         var response = await PostWithoutToken(RegisterUri, RequestUserJsonBuilder.Build(email: original.Email, password: original.Senha));
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = await response.Content.ReadFromJsonAsync<ResponseCreatedJson>(TestJson.Options);
-        created.ShouldNotBeNull();
-        created.Id.ShouldBe(userId);
-        var saved = await FindById(userId);
-        saved.Active.ShouldBeTrue();
-        saved.DeactivatedAt.ShouldBeNull();
-        (await CountByEmail(saved.Email)).ShouldBe(1);
-    }
-
-    [Fact(DisplayName = nameof(Deve_RetornarBadRequestSemReativar_Quando_SenhaNaoConferir))]
-    [Trait("Integration", "Users - Cadastro")]
-    public async Task Deve_RetornarBadRequestSemReativar_Quando_SenhaNaoConferir()
-    {
-        var original = RequestUserJsonBuilder.Build();
-        var userId = await RegisterAndDeactivate(original);
-
-        var response = await PostWithoutToken(RegisterUri, RequestUserJsonBuilder.Build(email: original.Email));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).ShouldContain(ResourcesMessageException.USER_INVALID_CREDENTIALS);
-        (await FindById(userId)).Active.ShouldBeFalse();
+        var email = original.Email.ToLowerInvariant();
+        var created = await FindActiveByEmail(email);
+        created.Id.ShouldNotBe(inactiveUserId);
+        var inactive = await FindById(inactiveUserId);
+        inactive.Active.ShouldBeFalse();
+        inactive.DeactivatedAt.ShouldNotBeNull();
+        (await CountByEmail(email)).ShouldBe(2);
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarBadRequestComTodosOsErros_Quando_CamposForemInvalidos))]
@@ -113,14 +95,13 @@ public class RegisterUserTests(PolicyDeskApplicationFactory factory) : UsersTest
     {
         var response = await PostWithoutToken(RegisterUri, request);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = await response.Content.ReadFromJsonAsync<ResponseCreatedJson>(TestJson.Options);
-        created.ShouldNotBeNull();
 
-        var user = await DbContext.Users.SingleAsync(item => item.Id == created.Id);
+        var email = request.Email.ToLowerInvariant();
+        var user = await DbContext.Users.SingleAsync(item => item.Email == email);
         user.Deactivate();
         await DbContext.SaveChangesAsync();
         DbContext.ChangeTracker.Clear();
 
-        return created.Id;
+        return user.Id;
     }
 }

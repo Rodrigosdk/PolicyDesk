@@ -37,6 +37,13 @@ O projeto foi construído como peça de portfólio, com foco em **qualidade de e
 
 ## ✨ Funcionalidades
 
+### 🔐 Usuários e autenticação
+- Cadastro de usuário com nome, e-mail e senha (mínimo de 8 caracteres), guardada com hash **Argon2id**
+- E-mail único entre os usuários ativos; um usuário inativado continua inativo, e o e-mail dele pode ser usado em um novo cadastro
+- Login por e-mail e senha; o cadastro e o login devolvem um token **JWT** (HS256, válido por 60 minutos)
+- Credenciais erradas, e-mail inexistente e usuário inativo recebem a mesma resposta, para não revelar quais e-mails existem
+- Todos os demais endpoints exigem o token, e um token de usuário inexistente ou inativo é recusado
+
 ### 👤 Segurados
 - Cadastro com validação de **CPF**, e-mail, telefone e data de nascimento
 - Unicidade de CPF e e-mail entre segurados ativos
@@ -122,6 +129,7 @@ PolicyDesk
 | **Concorrência otimista** | Uso da coluna de sistema `xmin` do PostgreSQL como token de concorrência; conflitos retornam `409 Conflict`. |
 | **Erros padronizados** | Todas as respostas de erro seguem o **ProblemDetails (RFC 9457)**, com a lista `errors` e o `traceId` da requisição. |
 | **Mensagens centralizadas** | Textos de erro em arquivo de recursos (`.resx`), com localização por `Accept-Language` já configurada no pipeline. |
+| **Autenticação** | JWT Bearer validado em emissor, audiência, assinatura e validade, sem tolerância de relógio; a cada requisição, o usuário do token precisa existir e estar ativo. Uma política de fallback exige o token em todo endpoint que não declare `[AllowAnonymous]`. |
 | **Cancelamento** | O `CancellationToken` é propagado dos controllers até o banco; requisições abortadas pelo cliente retornam `499`. |
 | **Higiene do código** | Analisadores do .NET ativos no build, `TreatWarningsAsErrors` e versões de pacotes centralizadas (`Directory.Packages.props`). |
 
@@ -205,6 +213,20 @@ A API ficará disponível em http://localhost:5045, com o Swagger em http://loca
 
 ## 🔌 Endpoints
 
+Com exceção do cadastro de usuário, do login e do `/health`, todos os endpoints exigem o cabeçalho `Authorization: Bearer <token>`; sem ele, ou com um token inválido, a resposta é `401`. No Swagger, use o botão **Authorize**.
+
+### Usuários — `/api/usuarios`
+
+| Método | Rota | Descrição |
+| :---: | --- | --- |
+| `POST` | `/api/usuarios` | Cadastra um usuário e devolve o nome e o token de acesso |
+
+### Autenticação — `/api/autenticacao`
+
+| Método | Rota | Descrição |
+| :---: | --- | --- |
+| `POST` | `/api/autenticacao/entrar` | Entra com e-mail e senha e devolve o nome e o token de acesso |
+
 ### Segurados — `/api/segurados`
 
 | Método | Rota | Descrição |
@@ -239,7 +261,16 @@ A API ficará disponível em http://localhost:5045, com o Swagger em http://loca
 ### Exemplo de uso
 
 ```bash
+# 1. Cadastre-se (ou entre em /api/autenticacao/entrar com e-mail e senha)
+curl -X POST http://localhost:8080/api/usuarios \
+  -H "Content-Type: application/json" \
+  -d '{ "nome": "Maria Souza", "email": "maria@exemplo.com", "senha": "Senha@123" }'
+
+# Resposta: { "nome": "Maria Souza", "token": { "accessToken": "eyJhbGciOi...", "refreshToken": "" } }
+
+# 2. Use o accessToken nas demais chamadas
 curl -X POST http://localhost:8080/api/apolices \
+  -H "Authorization: Bearer eyJhbGciOi..." \
   -H "Content-Type: application/json" \
   -d '{
         "seguradoId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -255,7 +286,8 @@ curl -X POST http://localhost:8080/api/apolices \
 
 - Campos do JSON em português e em camelCase (`seguradoId`, `valorCobertura`, `dataOcorrencia`, `criadoEm`).
 - Status serializados como texto: apólice `Ativa` ou `Cancelada`; sinistro `Pendente`, `EmAnalise`, `Aprovado`, `Negado` ou `Pago`. O filtro `status` da listagem de apólices aceita os mesmos nomes.
-- Cadastros respondem `201 Created` com `{ "id": ... }` e o cabeçalho `Location` apontando para o recurso criado.
+- Cadastros respondem `201 Created` com `{ "id": ... }` e o cabeçalho `Location` apontando para o recurso criado. O cadastro de usuário é a exceção: responde `201 Created` com o nome e o token de acesso.
+- O token fica em `token.accessToken`, na resposta do cadastro de usuário e do login. O campo `token.refreshToken` já faz parte do contrato, mas ainda vem vazio.
 - Valores monetários aceitam no máximo 2 casas decimais e 16 dígitos inteiros.
 - Listagens paginadas usam `pagina` (a partir de 1) e `tamanhoPagina` (padrão 20, máximo 100), ordenadas pela data de cadastro:
 
@@ -271,7 +303,7 @@ curl -X POST http://localhost:8080/api/apolices \
 
 ### Formato de erro
 
-Todas as falhas seguem o mesmo contrato, com status HTTP coerente (`400`, `404`, `409`, `500`):
+Todas as falhas seguem o mesmo contrato, com status HTTP coerente (`400`, `401`, `404`, `409`, `500`):
 
 ```json
 {
@@ -303,14 +335,14 @@ A exportação OTLP só é ativada quando `OTEL_EXPORTER_OTLP_ENDPOINT` está de
 
 ## 🧪 Testes
 
-A suíte conta com **mais de 240 testes**, organizados em quatro níveis:
+A suíte conta com **mais de 500 testes**, organizados em quatro níveis:
 
 | Projeto | Escopo |
 | --- | --- |
 | `PolicyDesk.Domain.Tests` | Invariantes das entidades, transições de estado e validadores (CPF, e-mail, telefone) |
 | `PolicyDesk.Application.Tests` | Casos de uso isolados com repositórios simulados (Moq) |
 | `PolicyDesk.Infrastructure.Tests` | Repositórios e Unit of Work contra um **PostgreSQL real** via Testcontainers |
-| `PolicyDesk.Api.IntegrationTests` | Requisições HTTP de ponta a ponta, contratos de erro, concorrência e health check |
+| `PolicyDesk.Api.IntegrationTests` | Requisições HTTP de ponta a ponta, autenticação, contratos de erro, concorrência e health check |
 
 ```bash
 # Requer Docker em execução para os testes com Testcontainers

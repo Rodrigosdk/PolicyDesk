@@ -10,10 +10,10 @@ public static class JwtOptionsBuilder
     public const string Audience = "PolicyDesk.Tests";
     public const int ExpirationMinutes = 60;
 
-    public static JwtOptions Build(string? signingKey = null) => new()
+    public static JwtOptions Build(string? signingKey = null, string? issuer = null, string? audience = null) => new()
     {
-        Issuer = Issuer,
-        Audience = Audience,
+        Issuer = issuer ?? Issuer,
+        Audience = audience ?? Audience,
         SigningKey = signingKey ?? new Faker().Random.AlphaNumeric(64),
         ExpirationMinutes = ExpirationMinutes
     };

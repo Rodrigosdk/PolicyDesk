@@ -34,7 +34,7 @@ public class RegisterPolicyholderUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(RequestPolicyholderJsonBuilder.Build(cpf: "111.111.111-11")).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_CPF);
@@ -48,7 +48,7 @@ public class RegisterPolicyholderUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(RequestPolicyholderJsonBuilder.Build(email: "invalid-email")).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_EMAIL);
@@ -68,7 +68,7 @@ public class RegisterPolicyholderUseCaseTests
         var expectedError = result == PolicyholderRegistrationResult.ActiveCpfAlreadyExists
             ? ResourcesMessageException.POLICYHOLDER_ACTIVE_CPF_EXISTS
             : ResourcesMessageException.POLICYHOLDER_ACTIVE_EMAIL_EXISTS;
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(expectedError);
@@ -158,7 +158,7 @@ public class RegisterPolicyholderUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(2);
             errorMessage.ShouldContain(FieldLimits.PolicyholderNameTooLong);
@@ -190,7 +190,7 @@ public class RegisterPolicyholderUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(5);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_CPF);
@@ -209,7 +209,7 @@ public class RegisterPolicyholderUseCaseTests
         var useCase = CreateUseCase(clock: clock);
 
         var exception = await useCase.ExecuteAsync(request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(expectedError);

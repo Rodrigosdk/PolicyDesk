@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace PolicyDesk.Exception.Exception;
 
 public class ErrorOnValidationException(List<string> errors) : PolicyDeskException(string.Join("; ", errors))
@@ -6,7 +8,12 @@ public class ErrorOnValidationException(List<string> errors) : PolicyDeskExcepti
     {
     }
 
-    public List<string> GetErrors()
+    public override HttpStatusCode GetStatusCode()
+    {
+        return HttpStatusCode.BadRequest;
+    }
+
+    public override List<string> GetErrorMessages()
     {
         return errors;
     }

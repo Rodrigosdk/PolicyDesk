@@ -4,19 +4,19 @@ using CommonTestUtilities.Loggers;
 using CommonTestUtilities.Repositories.Users;
 using CommonTestUtilities.Requests;
 using CommonTestUtilities.Security;
-using PolicyDesk.Application.Users.Login;
+using PolicyDesk.Application.Authentication.Login;
 using PolicyDesk.Communication.Requests;
 using PolicyDesk.Domain.Entities;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
 using Shouldly;
 
-namespace PolicyDesk.Application.Tests.Users.Login;
+namespace PolicyDesk.Application.Tests.Authentication.Login;
 
 public class LoginUseCaseTests
 {
     [Fact(DisplayName = nameof(Deve_RetornarToken_Quando_CredenciaisForemValidas))]
-    [Trait("Application", "Users - Login")]
+    [Trait("Application", "Authentication - Login")]
     public async Task Deve_RetornarToken_Quando_CredenciaisForemValidas()
     {
         var user = UserBuilder.Build();
@@ -26,12 +26,11 @@ public class LoginUseCaseTests
         var result = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build(user.Email, password));
 
         result.Nome.ShouldBe(user.Name);
-        result.Token.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
-        result.ExpiraEm.ShouldBe(AccessTokenGeneratorBuilder.ExpiresAt);
+        result.Token.AccessToken.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarToken_Quando_EmailTiverMaiusculasOuEspacos))]
-    [Trait("Application", "Users - Login")]
+    [Trait("Application", "Authentication - Login")]
     public async Task Deve_RetornarToken_Quando_EmailTiverMaiusculasOuEspacos()
     {
         var user = UserBuilder.Build();
@@ -40,11 +39,11 @@ public class LoginUseCaseTests
 
         var result = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build($"  {user.Email.ToUpperInvariant()} ", password));
 
-        result.Token.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
+        result.Token.AccessToken.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
     }
 
     [Fact(DisplayName = nameof(Deve_LancarNaoAutorizado_Quando_SenhaForIncorreta))]
-    [Trait("Application", "Users - Login")]
+    [Trait("Application", "Authentication - Login")]
     public async Task Deve_LancarNaoAutorizado_Quando_SenhaForIncorreta()
     {
         var user = UserBuilder.Build();
@@ -53,20 +52,20 @@ public class LoginUseCaseTests
     }
 
     [Fact(DisplayName = nameof(Deve_LancarNaoAutorizado_Quando_UsuarioNaoExistirOuEstiverInativo))]
-    [Trait("Application", "Users - Login")]
+    [Trait("Application", "Authentication - Login")]
     public async Task Deve_LancarNaoAutorizado_Quando_UsuarioNaoExistirOuEstiverInativo()
     {
         await ShouldFailAsUnauthorized(RequestLoginJsonBuilder.Build());
     }
 
     [Fact(DisplayName = nameof(Deve_LancarValidacao_Quando_EmailESenhaForemVazios))]
-    [Trait("Application", "Users - Login")]
+    [Trait("Application", "Authentication - Login")]
     public async Task Deve_LancarValidacao_Quando_EmailESenhaForemVazios()
     {
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build(email: " ", password: "")).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(2);
             errorMessage.ShouldContain(ResourcesMessageException.INVALID_EMAIL);

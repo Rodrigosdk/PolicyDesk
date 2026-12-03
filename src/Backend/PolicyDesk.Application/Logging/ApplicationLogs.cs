@@ -48,9 +48,6 @@ internal static partial class ApplicationLogs
     [LoggerMessage(EventId = 4001, Level = LogLevel.Information, Message = "Usuário {UserId} cadastrado")]
     public static partial void UserRegistered(this ILogger logger, Guid userId);
 
-    [LoggerMessage(EventId = 4002, Level = LogLevel.Information, Message = "Usuário {UserId} reativado")]
-    public static partial void UserReactivated(this ILogger logger, Guid userId);
-
     [LoggerMessage(EventId = 4003, Level = LogLevel.Information, Message = "Usuário {UserId} autenticado")]
     public static partial void UserLoggedIn(this ILogger logger, Guid userId);
 

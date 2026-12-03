@@ -7,8 +7,6 @@ namespace PolicyDesk.Domain.Entities;
 
 public class User : Entity
 {
-    public static readonly TimeSpan ReactivationPeriod = TimeSpan.FromDays(30);
-
     public string Name { get; private set; } = string.Empty;
     public string Email { get; private set; } = string.Empty;
     public string Password { get; private set; } = string.Empty;
@@ -47,16 +45,6 @@ public class User : Entity
         DeactivatedAt = DateTime.UtcNow;
         UpdatedAt = DeactivatedAt;
     }
-
-    public void Reactivate()
-    {
-        Active = true;
-        DeactivatedAt = null;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public bool CanBeReactivated(DateTime utcNow) =>
-        !Active && DeactivatedAt is not null && utcNow - DeactivatedAt.Value <= ReactivationPeriod;
 
     private static void Validate(string name, string email, string password)
     {

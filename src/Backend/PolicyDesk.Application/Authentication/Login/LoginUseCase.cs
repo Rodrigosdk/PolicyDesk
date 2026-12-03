@@ -9,7 +9,7 @@ using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
 
-namespace PolicyDesk.Application.Users.Login;
+namespace PolicyDesk.Application.Authentication.Login;
 
 internal class LoginUseCase(
     IUsersReadOnlyRepository usersReadOnlyRepository,
@@ -34,13 +34,16 @@ internal class LoginUseCase(
         }
 
         var accessToken = accessTokenGenerator.Generate(user.Id);
+        
         logger.UserLoggedIn(user.Id);
 
         return new ResponseLoginJson
         {
             Nome = user.Name,
-            Token = accessToken.Token,
-            ExpiraEm = accessToken.ExpiresAt
+            Token = new ResponseTokenJson
+            {
+                AccessToken = accessToken,
+            }
         };
     }
 

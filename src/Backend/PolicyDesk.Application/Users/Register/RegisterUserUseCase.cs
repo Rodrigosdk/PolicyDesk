@@ -6,7 +6,7 @@ using PolicyDesk.Domain.Entities;
 using PolicyDesk.Domain.Repositories;
 using PolicyDesk.Domain.Repositories.Users;
 using PolicyDesk.Domain.Security.PasswordHashing;
-using PolicyDesk.Domain.SeedWorks;
+using PolicyDesk.Domain.Security.Tokens;
 using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
@@ -16,13 +16,12 @@ namespace PolicyDesk.Application.Users.Register;
 internal class RegisterUserUseCase(
     IUsersWriteOnlyRepository usersWriteOnlyRepository,
     IUsersReadOnlyRepository usersReadOnlyRepository,
-    IUsersUpdateOnlyRepository usersUpdateOnlyRepository,
     IPasswordHashing passwordHashing,
     IUnitOfWork unitOfWork,
-    BusinessClock clock,
-    ILogger<RegisterUserUseCase> logger) : IRegisterUserUseCase
+    ILogger<RegisterUserUseCase> logger,
+    IAccessTokenGenerator accessTokenGenerator) : IRegisterUserUseCase
 {
-    public async Task<ResponseCreatedJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
+    public async Task<ResponseRegisteredUserJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
     {
         Validate(request);
 
@@ -32,33 +31,20 @@ internal class RegisterUserUseCase(
             throw new ErrorOnValidationException(ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS);
         }
 
-        var inactiveUser = await usersUpdateOnlyRepository.GetLatestInactiveByEmailForUpdateAsync(email, cancellationToken);
-        if (inactiveUser is not null && inactiveUser.CanBeReactivated(clock.UtcNow))
-        {
-            return await ReactivateAsync(inactiveUser, request.Senha, cancellationToken);
-        }
-
         var user = User.Create(request.Nome, email, passwordHashing.HashPassword(request.Senha));
 
         await usersWriteOnlyRepository.AddAsync(user);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.UserRegistered(user.Id);
-
-        return new ResponseCreatedJson { Id = user.Id };
-    }
-
-    private async Task<ResponseCreatedJson> ReactivateAsync(User user, string password, CancellationToken cancellationToken)
-    {
-        if (!passwordHashing.VerifyPassword(password, user.Password))
-        {
-            throw new ErrorOnValidationException(ResourcesMessageException.USER_INVALID_CREDENTIALS);
-        }
-
-        user.Reactivate();
-        await unitOfWork.CommitAsync(cancellationToken);
-        logger.UserReactivated(user.Id);
-
-        return new ResponseCreatedJson { Id = user.Id };
+        
+        var accessToken = accessTokenGenerator.Generate(user.Id);
+        
+        return new ResponseRegisteredUserJson { 
+            Nome = request.Nome,
+            Token = new ResponseTokenJson 
+            { 
+                AccessToken = accessToken, 
+            }};
     }
 
     private static void Validate(RequestUserJson request)

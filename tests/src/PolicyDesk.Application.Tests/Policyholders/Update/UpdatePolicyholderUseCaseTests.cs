@@ -119,7 +119,7 @@ public class UpdatePolicyholderUseCaseTests
         var exception = await useCase.ExecuteAsync(policyholder.Id, request).ShouldThrowAsync<ErrorOnValidationException>();
 
         policyholder.Email.ShouldBe(originalEmail);
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.POLICYHOLDER_ACTIVE_EMAIL_EXISTS);
@@ -131,7 +131,7 @@ public class UpdatePolicyholderUseCaseTests
         var useCase = CreateUseCase();
 
         var exception = await useCase.ExecuteAsync(Guid.NewGuid(), request).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(expectedError);

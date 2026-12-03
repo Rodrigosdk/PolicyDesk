@@ -7,17 +7,19 @@ using Microsoft.IdentityModel.Tokens;
 using PolicyDesk.Communication.Requests;
 using PolicyDesk.Communication.Responses;
 using PolicyDesk.Exception;
+using PolicyDesk.Api.IntegrationTests.Users;
 using Shouldly;
 
-namespace PolicyDesk.Api.IntegrationTests.Users.Login;
+namespace PolicyDesk.Api.IntegrationTests.Authentication.Login;
 
 public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(factory)
 {
     [Fact(DisplayName = nameof(Deve_RetornarTokenDoUsuario_Quando_CredenciaisForemValidas))]
-    [Trait("Integration", "Users - Login")]
+    [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarTokenDoUsuario_Quando_CredenciaisForemValidas()
     {
         var (userId, registration) = await RegisterUser();
+        var loggedInAt = DateTime.UtcNow;
 
         var response = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build(registration.Email, registration.Senha));
 
@@ -25,8 +27,8 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         var login = await response.Content.ReadFromJsonAsync<ResponseLoginJson>(TestJson.Options);
         login.ShouldNotBeNull();
         login.Nome.ShouldBe(registration.Nome.Trim());
-        login.ExpiraEm.ShouldBe(Factory.Clock.GetUtcNow().UtcDateTime.AddMinutes(Factory.Jwt.ExpirationMinutes));
-        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(login.Token, new TokenValidationParameters
+        new JsonWebToken(login.Token.AccessToken).ValidTo.ShouldBe(loggedInAt.AddMinutes(Factory.Jwt.ExpirationMinutes), TimeSpan.FromSeconds(5));
+        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(login.Token.AccessToken, new TokenValidationParameters
         {
             ValidIssuer = Factory.Jwt.Issuer,
             ValidAudience = Factory.Jwt.Audience,
@@ -38,7 +40,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_SenhaForIncorreta))]
-    [Trait("Integration", "Users - Login")]
+    [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarNaoAutorizado_Quando_SenhaForIncorreta()
     {
         var (_, registration) = await RegisterUser();
@@ -49,7 +51,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_EmailNaoEstiverCadastrado))]
-    [Trait("Integration", "Users - Login")]
+    [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarNaoAutorizado_Quando_EmailNaoEstiverCadastrado()
     {
         var response = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build());
@@ -58,7 +60,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioEstiverInativo))]
-    [Trait("Integration", "Users - Login")]
+    [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioEstiverInativo()
     {
         var (userId, registration) = await RegisterUser();
@@ -72,7 +74,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarBadRequest_Quando_EmailESenhaForemVazios))]
-    [Trait("Integration", "Users - Login")]
+    [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarBadRequest_Quando_EmailESenhaForemVazios()
     {
         var response = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build(email: "", password: ""));
@@ -88,8 +90,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         var request = RequestUserJsonBuilder.Build();
         var response = await PostWithoutToken(RegisterUri, request);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var created = await response.Content.ReadFromJsonAsync<ResponseCreatedJson>(TestJson.Options);
-        created.ShouldNotBeNull();
+        var created = await FindActiveByEmail(request.Email.ToLowerInvariant());
         return (created.Id, request);
     }
 

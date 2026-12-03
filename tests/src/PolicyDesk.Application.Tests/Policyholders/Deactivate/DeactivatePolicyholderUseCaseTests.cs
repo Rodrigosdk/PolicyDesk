@@ -43,7 +43,7 @@ public class DeactivatePolicyholderUseCaseTests
         var useCase = CreateUseCase(policyholder, hasActivePolicy: true);
 
         var exception = await useCase.ExecuteAsync(policyholder.Id).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.POLICYHOLDER_HAS_ACTIVE_POLICY);
@@ -64,7 +64,7 @@ public class DeactivatePolicyholderUseCaseTests
             clock: BusinessClockBuilder.Build(BusinessClockBuilder.LateEveningUtcNow));
 
         var exception = await useCase.ExecuteAsync(policyholder.Id).ShouldThrowAsync<ErrorOnValidationException>();
-        exception.GetErrors().ShouldSatisfyAllConditions(errorMessage =>
+        exception.GetErrorMessages().ShouldSatisfyAllConditions(errorMessage =>
         {
             errorMessage.Count.ShouldBe(1);
             errorMessage.ShouldContain(ResourcesMessageException.POLICYHOLDER_HAS_ACTIVE_POLICY);

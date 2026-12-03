@@ -16,20 +16,8 @@ public class ExceptionFilter(ProblemDetailsFactory problemDetailsFactory, ILogge
     {
         switch (context.Exception)
         {
-            case ErrorOnValidationException errorOnValidationException:
-                SetErrorResult(context, StatusCodes.Status400BadRequest, errorOnValidationException.GetErrors());
-                break;
-            case DomainRuleException domainRuleException:
-                SetErrorResult(context, StatusCodes.Status400BadRequest, [domainRuleException.Message]);
-                break;
-            case NotFoundException notFoundException:
-                SetErrorResult(context, StatusCodes.Status404NotFound, [notFoundException.Message]);
-                break;
-            case UnauthorizedException unauthorizedException:
-                SetErrorResult(context, StatusCodes.Status401Unauthorized, [unauthorizedException.Message]);
-                break;
-            case ConflictException conflictException:
-                SetErrorResult(context, StatusCodes.Status409Conflict, [conflictException.Message]);
+            case PolicyDeskException policyDeskException:
+                SetErrorResult(context, (int)policyDeskException.GetStatusCode(), policyDeskException.GetErrorMessages());
                 break;
             case BadHttpRequestException badHttpRequestException:
                 SetErrorResult(context, badHttpRequestException.StatusCode, [ResourcesMessageException.INVALID_REQUEST]);

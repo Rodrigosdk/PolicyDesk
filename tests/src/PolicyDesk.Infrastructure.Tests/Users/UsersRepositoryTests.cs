@@ -92,35 +92,6 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         result.Active.ShouldBeFalse();
     }
 
-    [Fact(DisplayName = nameof(Deve_RetornarUltimoUsuarioInativado_Quando_BuscarInativoPorEmail))]
-    [Trait("Infrastructure", "UsersRepository - Consulta")]
-    public async Task Deve_RetornarUltimoUsuarioInativado_Quando_BuscarInativoPorEmail()
-    {
-        await using var dbContext = Fixture.CreateDbContext();
-        var older = UserBuilder.Build();
-        older.Deactivate();
-        await SaveUser(dbContext, older);
-        var newer = UserBuilder.Build(email: older.Email);
-        newer.Deactivate();
-        await SaveUser(dbContext, newer);
-
-        var result = await CreateRepository(dbContext).GetLatestInactiveByEmailForUpdateAsync(older.Email);
-
-        result.ShouldNotBeNull();
-        result.Id.ShouldBe(newer.Id);
-        result.DeactivatedAt.ShouldNotBeNull();
-    }
-
-    [Fact(DisplayName = nameof(Deve_RetornarNulo_Quando_BuscarInativoPorEmailDeUsuarioAtivo))]
-    [Trait("Infrastructure", "UsersRepository - Consulta")]
-    public async Task Deve_RetornarNulo_Quando_BuscarInativoPorEmailDeUsuarioAtivo()
-    {
-        await using var dbContext = Fixture.CreateDbContext();
-        var user = await SaveUser(dbContext);
-
-        (await CreateRepository(dbContext).GetLatestInactiveByEmailForUpdateAsync(user.Email)).ShouldBeNull();
-    }
-
     [Fact(DisplayName = nameof(Deve_IndicarEmailEmUso_Quando_ExistirUsuarioAtivoComMesmoEmail))]
     [Trait("Infrastructure", "UsersRepository - Email")]
     public async Task Deve_IndicarEmailEmUso_Quando_ExistirUsuarioAtivoComMesmoEmail()
@@ -143,6 +114,35 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         (await CreateRepository(dbContext).ExistActiveUserWithEmailAsync(user.Email)).ShouldBeFalse();
     }
 
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioExistente_Quando_UsuarioEstiverAtivo))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioExistente_Quando_UsuarioEstiverAtivo()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+        var user = await SaveUser(dbContext);
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(user.Id)).ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioInexistente_Quando_UsuarioEstiverInativo))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioInexistente_Quando_UsuarioEstiverInativo()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+        var user = await SaveInactiveUser(dbContext);
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(user.Id)).ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioInexistente_Quando_IdNaoEstiverCadastrado))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioInexistente_Quando_IdNaoEstiverCadastrado()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(Guid.NewGuid())).ShouldBeFalse();
+    }
+
     [Fact(DisplayName = nameof(Deve_RecusarCadastro_Quando_JaExistirUsuarioAtivoComMesmoEmail))]
     [Trait("Infrastructure", "UsersRepository - Email")]
     public async Task Deve_RecusarCadastro_Quando_JaExistirUsuarioAtivoComMesmoEmail()
@@ -157,7 +157,7 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         await new UnitOfWork(firstRequest).CommitAsync();
         var exception = await Should.ThrowAsync<ErrorOnValidationException>(() => new UnitOfWork(secondRequest).CommitAsync());
 
-        exception.GetErrors().ShouldBe([ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS]);
+        exception.GetErrorMessages().ShouldBe([ResourcesMessageException.USER_ACTIVE_EMAIL_EXISTS]);
         await using var verificationContext = Fixture.CreateDbContext();
         (await CreateRepository(verificationContext).GetByIdAsync(first.Id)).ShouldNotBeNull();
         (await CreateRepository(verificationContext).GetByIdAsync(second.Id)).ShouldBeNull();

@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using PolicyDesk.Api.Errors;
+using PolicyDesk.Domain.Repositories.Users;
 using PolicyDesk.Exception;
 using PolicyDesk.Infrastructure.Configuration;
 
@@ -16,7 +19,7 @@ public static class AuthenticationSetup
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>, TimeProvider>((options, jwtOptions, timeProvider) =>
+            .Configure<IOptions<JwtOptions>>((options, jwtOptions) =>
             {
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
@@ -29,11 +32,13 @@ public static class AuthenticationSetup
                     ValidateAudience = true,
                     ValidateIssuerSigningKey = true,
                     ValidateLifetime = true,
-                    LifetimeValidator = (notBefore, expires, _, parameters) =>
-                        IsWithinLifetime(notBefore, expires, parameters.ClockSkew, timeProvider.GetUtcNow().UtcDateTime)
+                    ClockSkew = TimeSpan.Zero
                 };
-                options.TimeProvider = timeProvider;
-                options.Events = new JwtBearerEvents { OnChallenge = WriteUnauthorizedProblemAsync };
+                options.Events = new JwtBearerEvents
+                {
+                    OnChallenge = WriteUnauthorizedProblemAsync,
+                    OnTokenValidated = EnsureActiveUserAsync
+                };
             });
 
         services.AddAuthorizationBuilder()
@@ -42,10 +47,22 @@ public static class AuthenticationSetup
         return services;
     }
 
-    private static bool IsWithinLifetime(DateTime? notBefore, DateTime? expires, TimeSpan clockSkew, DateTime utcNow) =>
-        expires is not null &&
-        expires.Value >= utcNow - clockSkew &&
-        (notBefore is null || notBefore.Value <= utcNow + clockSkew);
+    private static async Task EnsureActiveUserAsync(TokenValidatedContext context)
+    {
+        var subject = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                      ?? context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(subject, out var userId))
+        {
+            context.Fail(ResourcesMessageException.AUTHENTICATION_REQUIRED);
+            return;
+        }
+
+        var usersReadOnlyRepository = context.HttpContext.RequestServices.GetRequiredService<IUsersReadOnlyRepository>();
+
+        if (!await usersReadOnlyRepository.ExistActiveUserWithGuidAsync(userId, context.HttpContext.RequestAborted))
+            context.Fail(ResourcesMessageException.AUTHENTICATION_REQUIRED);
+    }
 
     private static async Task WriteUnauthorizedProblemAsync(JwtBearerChallengeContext context)
     {

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PolicyDesk.Application.Users.Login;
-using PolicyDesk.Application.Users.Register;
+using PolicyDesk.Application.Authentication.Login;
 using PolicyDesk.Communication.Requests;
 using PolicyDesk.Communication.Responses;
 
@@ -12,20 +11,6 @@ namespace PolicyDesk.Api.Controllers;
 [Route("api/autenticacao")]
 public class AuthenticationController : ControllerBase
 {
-    [HttpPost("registrar")]
-    [ProducesResponseType<ResponseCreatedJson>(StatusCodes.Status201Created)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson.ContentType)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, ProblemJson.ContentType)]
-    public async Task<IActionResult> Register(
-        [FromBody] RequestUserJson request,
-        [FromServices] IRegisterUserUseCase useCase,
-        CancellationToken cancellationToken)
-    {
-        var result = await useCase.ExecuteAsync(request, cancellationToken);
-
-        return StatusCode(StatusCodes.Status201Created, result);
-    }
-
     [HttpPost("entrar")]
     [ProducesResponseType<ResponseLoginJson>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson.ContentType)]

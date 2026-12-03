@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using CommonTestUtilities.Entities;
 using CommonTestUtilities.Security;
 using CommonTestUtilities.Time;
 using Microsoft.AspNetCore.Hosting;
@@ -10,8 +11,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Infrastructure.Configuration;
+using PolicyDesk.Infrastructure.DataAccess;
 using PolicyDesk.Infrastructure.Security.Tokens;
 using Testcontainers.PostgreSql;
 
@@ -31,15 +32,21 @@ public class PolicyDeskApplicationFactory : WebApplicationFactory<Program>, IAsy
         .WithPassword("test-password")
         .Build();
 
+    private readonly Lazy<Guid> _authenticatedUserId;
+
+    public PolicyDeskApplicationFactory()
+    {
+        _authenticatedUserId = new Lazy<Guid>(SaveAuthenticatedUser);
+    }
+
     public FakeTimeProvider Clock { get; } = new(BusinessClockBuilder.DefaultUtcNow);
+
+    public Guid AuthenticatedUserId => _authenticatedUserId.Value;
 
     public JwtOptions Jwt { get; } = JwtOptionsBuilder.Build();
 
-    public string CreateAccessToken(Guid? userId = null, DateTimeOffset? issuedAt = null)
-    {
-        var clock = new BusinessClock(new FakeTimeProvider(issuedAt ?? Clock.GetUtcNow()), BusinessClockBuilder.TimeZone);
-        return new JwtAccessTokenGenerator(Options.Create(Jwt), clock).Generate(userId ?? Guid.NewGuid()).Token;
-    }
+    public string CreateAccessToken(Guid? userId = null) =>
+        new JwtAccessTokenGenerator(Options.Create(Jwt)).Generate(userId ?? AuthenticatedUserId);
 
     public HttpClient Authorize(HttpClient client)
     {
@@ -58,6 +65,16 @@ public class PolicyDeskApplicationFactory : WebApplicationFactory<Program>, IAsy
     {
         base.ConfigureClient(client);
         Authorize(client);
+    }
+
+    private Guid SaveAuthenticatedUser()
+    {
+        using var scope = Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<PolicyDeskDbContext>();
+        var user = UserBuilder.Build();
+        dbContext.Users.Add(user);
+        dbContext.SaveChanges();
+        return user.Id;
     }
 
     public async Task InitializeAsync() => await _database.StartAsync();

@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
+using CommonTestUtilities.Entities;
 using CommonTestUtilities.Requests;
 using CommonTestUtilities.Security;
-using CommonTestUtilities.Time;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using PolicyDesk.Api.Errors;
 using PolicyDesk.Communication.Responses;
 using PolicyDesk.Exception;
@@ -33,10 +36,78 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     public async Task Deve_RetornarNaoAutorizado_Quando_TokenForAssinadoComOutraChave()
     {
         var foreignOptions = JwtOptionsBuilder.Build();
-        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions), BusinessClockBuilder.Build(Factory.Clock.GetUtcNow()))
-            .Generate(Guid.NewGuid()).Token;
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
+            .Generate(Factory.AuthenticatedUserId);
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenForDeOutroEmissor))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenForDeOutroEmissor()
+    {
+        var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, issuer: "PolicyDesk.OutroEmissor");
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
+            .Generate(Factory.AuthenticatedUserId);
+
+        var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenForParaOutraAudiencia))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenForParaOutraAudiencia()
+    {
+        var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, audience: "PolicyDesk.OutraAudiencia");
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
+            .Generate(Factory.AuthenticatedUserId);
+
+        var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenNaoExistir))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenNaoExistir()
+    {
+        var token = Factory.CreateAccessToken(Guid.NewGuid());
+
+        var response = await GetWithToken(ProtectedUri, token);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenEstiverInativo))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenEstiverInativo()
+    {
+        var user = UserBuilder.Build();
+        user.Deactivate();
+        DbContext.Users.Add(user);
+        await DbContext.SaveChangesAsync();
+
+        var response = await GetWithToken(ProtectedUri, Factory.CreateAccessToken(user.Id));
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenNaoTiverUsuario))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenNaoTiverUsuario()
+    {
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Factory.Jwt.Issuer,
+            Audience = Factory.Jwt.Audience,
+            Expires = DateTime.UtcNow.AddMinutes(JwtOptionsBuilder.ExpirationMinutes),
+            SigningCredentials = new SigningCredentials(Factory.Jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
+        });
+
+        var response = await GetWithToken(ProtectedUri, token);
 
         await ShouldBeAuthenticationRequired(response);
     }
@@ -45,8 +116,17 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     [Trait("Integration", "Autenticação - Acesso")]
     public async Task Deve_RetornarNaoAutorizado_Quando_TokenEstiverExpirado()
     {
-        var issuedAt = Factory.Clock.GetUtcNow().AddMinutes(-(JwtOptionsBuilder.ExpirationMinutes + 10));
-        var expiredToken = Factory.CreateAccessToken(issuedAt: issuedAt);
+        var expiresAt = DateTime.UtcNow.AddMinutes(-10);
+        var expiredToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, Factory.AuthenticatedUserId.ToString())]),
+            Issuer = Factory.Jwt.Issuer,
+            Audience = Factory.Jwt.Audience,
+            IssuedAt = expiresAt.AddMinutes(-JwtOptionsBuilder.ExpirationMinutes),
+            NotBefore = expiresAt.AddMinutes(-JwtOptionsBuilder.ExpirationMinutes),
+            Expires = expiresAt,
+            SigningCredentials = new SigningCredentials(Factory.Jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
+        });
 
         var response = await GetWithToken(ProtectedUri, expiredToken);
 
@@ -58,14 +138,14 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     public async Task Deve_PermitirAcesso_Quando_UsarTokenRecebidoAoEntrar()
     {
         var registration = RequestUserJsonBuilder.Build();
-        (await PostWithoutToken("/api/autenticacao/registrar", registration)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await PostWithoutToken("/api/usuarios", registration)).StatusCode.ShouldBe(HttpStatusCode.Created);
         var loginResponse = await PostWithoutToken(
             "/api/autenticacao/entrar",
             RequestLoginJsonBuilder.Build(registration.Email, registration.Senha));
         var login = await loginResponse.Content.ReadFromJsonAsync<ResponseLoginJson>(TestJson.Options);
         login.ShouldNotBeNull();
 
-        var response = await GetWithToken(ProtectedUri, login.Token);
+        var response = await GetWithToken(ProtectedUri, login.Token.AccessToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -97,7 +177,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
         var paths = document.GetProperty("paths");
         paths.GetProperty("/api/segurados").GetProperty("get").TryGetProperty("security", out _).ShouldBeTrue();
         paths.GetProperty("/api/autenticacao/entrar").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
-        paths.GetProperty("/api/autenticacao/registrar").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
+        paths.GetProperty("/api/usuarios").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
     }
 
     private async Task<HttpResponseMessage> GetWithToken(string requestUri, string token)
