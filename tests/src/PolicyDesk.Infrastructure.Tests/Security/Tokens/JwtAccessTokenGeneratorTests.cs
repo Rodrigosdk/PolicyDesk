@@ -1,9 +1,7 @@
 using CommonTestUtilities.Security;
-using CommonTestUtilities.Time;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Infrastructure.Configuration;
 using PolicyDesk.Infrastructure.Security.Tokens;
 using Shouldly;
@@ -32,12 +30,11 @@ public class JwtAccessTokenGeneratorTests
     public void Deve_ExpirarNoPrazoConfigurado_Quando_Gerar()
     {
         var options = JwtOptionsBuilder.Build();
-        var clock = BusinessClockBuilder.Build(DateTimeOffset.UtcNow);
+        var generatedAt = DateTime.UtcNow;
 
-        var accessToken = CreateGenerator(options, clock).Generate(Guid.NewGuid());
+        var accessToken = CreateGenerator(options).Generate(Guid.NewGuid());
 
-        var expectedExpiration = clock.UtcNow.AddMinutes(options.ExpirationMinutes);
-        new JsonWebToken(accessToken).ValidTo.ShouldBe(expectedExpiration, TimeSpan.FromSeconds(1));
+        new JsonWebToken(accessToken).ValidTo.ShouldBe(generatedAt.AddMinutes(options.ExpirationMinutes), TimeSpan.FromSeconds(5));
     }
 
     [Fact(DisplayName = nameof(Deve_GerarTokensDiferentes_Quando_GerarDuasVezesParaOMesmoUsuario))]
@@ -64,8 +61,8 @@ public class JwtAccessTokenGeneratorTests
         result.IsValid.ShouldBeFalse();
     }
 
-    private static JwtAccessTokenGenerator CreateGenerator(JwtOptions options, BusinessClock? clock = null) =>
-        new(Options.Create(options), clock ?? BusinessClockBuilder.Build(DateTimeOffset.UtcNow));
+    private static JwtAccessTokenGenerator CreateGenerator(JwtOptions options) =>
+        new(Options.Create(options));
 
     private static Task<TokenValidationResult> ValidateAsync(string token, JwtOptions options) =>
         new JsonWebTokenHandler().ValidateTokenAsync(token, new TokenValidationParameters

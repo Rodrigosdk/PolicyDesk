@@ -1,12 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using CommonTestUtilities.Requests;
 using CommonTestUtilities.Security;
-using CommonTestUtilities.Time;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using PolicyDesk.Api.Errors;
 using PolicyDesk.Communication.Responses;
 using PolicyDesk.Exception;
@@ -33,7 +35,33 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     public async Task Deve_RetornarNaoAutorizado_Quando_TokenForAssinadoComOutraChave()
     {
         var foreignOptions = JwtOptionsBuilder.Build();
-        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions), BusinessClockBuilder.Build(Factory.Clock.GetUtcNow()))
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
+            .Generate(Guid.NewGuid());
+
+        var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenForDeOutroEmissor))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenForDeOutroEmissor()
+    {
+        var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, issuer: "PolicyDesk.OutroEmissor");
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
+            .Generate(Guid.NewGuid());
+
+        var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenForParaOutraAudiencia))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenForParaOutraAudiencia()
+    {
+        var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, audience: "PolicyDesk.OutraAudiencia");
+        var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
             .Generate(Guid.NewGuid());
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
@@ -45,8 +73,17 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     [Trait("Integration", "Autenticação - Acesso")]
     public async Task Deve_RetornarNaoAutorizado_Quando_TokenEstiverExpirado()
     {
-        var issuedAt = Factory.Clock.GetUtcNow().AddMinutes(-(JwtOptionsBuilder.ExpirationMinutes + 10));
-        var expiredToken = Factory.CreateAccessToken(issuedAt: issuedAt);
+        var expiresAt = DateTime.UtcNow.AddMinutes(-10);
+        var expiredToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString())]),
+            Issuer = Factory.Jwt.Issuer,
+            Audience = Factory.Jwt.Audience,
+            IssuedAt = expiresAt.AddMinutes(-JwtOptionsBuilder.ExpirationMinutes),
+            NotBefore = expiresAt.AddMinutes(-JwtOptionsBuilder.ExpirationMinutes),
+            Expires = expiresAt,
+            SigningCredentials = new SigningCredentials(Factory.Jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
+        });
 
         var response = await GetWithToken(ProtectedUri, expiredToken);
 

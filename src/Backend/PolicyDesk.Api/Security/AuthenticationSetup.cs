@@ -16,7 +16,7 @@ public static class AuthenticationSetup
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-            .Configure<IOptions<JwtOptions>, TimeProvider>((options, jwtOptions, timeProvider) =>
+            .Configure<IOptions<JwtOptions>>((options, jwtOptions) =>
             {
                 options.MapInboundClaims = false;
                 options.TokenValidationParameters = new TokenValidationParameters
@@ -29,10 +29,8 @@ public static class AuthenticationSetup
                     ValidateAudience = true,
                     ValidateIssuerSigningKey = true,
                     ValidateLifetime = true,
-                    LifetimeValidator = (notBefore, expires, _, parameters) =>
-                        IsWithinLifetime(notBefore, expires, parameters.ClockSkew, timeProvider.GetUtcNow().UtcDateTime)
+                    ClockSkew = TimeSpan.Zero
                 };
-                options.TimeProvider = timeProvider;
                 options.Events = new JwtBearerEvents { OnChallenge = WriteUnauthorizedProblemAsync };
             });
 
@@ -41,11 +39,6 @@ public static class AuthenticationSetup
 
         return services;
     }
-
-    private static bool IsWithinLifetime(DateTime? notBefore, DateTime? expires, TimeSpan clockSkew, DateTime utcNow) =>
-        expires is not null &&
-        expires.Value >= utcNow - clockSkew &&
-        (notBefore is null || notBefore.Value <= utcNow + clockSkew);
 
     private static async Task WriteUnauthorizedProblemAsync(JwtBearerChallengeContext context)
     {

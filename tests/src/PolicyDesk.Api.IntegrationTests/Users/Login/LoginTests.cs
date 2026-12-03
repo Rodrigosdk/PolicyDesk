@@ -18,6 +18,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
     public async Task Deve_RetornarTokenDoUsuario_Quando_CredenciaisForemValidas()
     {
         var (userId, registration) = await RegisterUser();
+        var loggedInAt = DateTime.UtcNow;
 
         var response = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build(registration.Email, registration.Senha));
 
@@ -25,7 +26,7 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         var login = await response.Content.ReadFromJsonAsync<ResponseLoginJson>(TestJson.Options);
         login.ShouldNotBeNull();
         login.Nome.ShouldBe(registration.Nome.Trim());
-        new JsonWebToken(login.Token.AccessToken).ValidTo.ShouldBe(Factory.Clock.GetUtcNow().UtcDateTime.AddMinutes(Factory.Jwt.ExpirationMinutes), TimeSpan.FromSeconds(1));
+        new JsonWebToken(login.Token.AccessToken).ValidTo.ShouldBe(loggedInAt.AddMinutes(Factory.Jwt.ExpirationMinutes), TimeSpan.FromSeconds(5));
         var validation = await new JsonWebTokenHandler().ValidateTokenAsync(login.Token.AccessToken, new TokenValidationParameters
         {
             ValidIssuer = Factory.Jwt.Issuer,

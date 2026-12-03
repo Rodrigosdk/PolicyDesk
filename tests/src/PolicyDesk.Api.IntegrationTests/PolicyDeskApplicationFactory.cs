@@ -10,7 +10,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Infrastructure.Configuration;
 using PolicyDesk.Infrastructure.Security.Tokens;
 using Testcontainers.PostgreSql;
@@ -35,11 +34,8 @@ public class PolicyDeskApplicationFactory : WebApplicationFactory<Program>, IAsy
 
     public JwtOptions Jwt { get; } = JwtOptionsBuilder.Build();
 
-    public string CreateAccessToken(Guid? userId = null, DateTimeOffset? issuedAt = null)
-    {
-        var clock = new BusinessClock(new FakeTimeProvider(issuedAt ?? Clock.GetUtcNow()), BusinessClockBuilder.TimeZone);
-        return new JwtAccessTokenGenerator(Options.Create(Jwt), clock).Generate(userId ?? Guid.NewGuid());
-    }
+    public string CreateAccessToken(Guid? userId = null) =>
+        new JwtAccessTokenGenerator(Options.Create(Jwt)).Generate(userId ?? Guid.NewGuid());
 
     public HttpClient Authorize(HttpClient client)
     {

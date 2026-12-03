@@ -2,21 +2,18 @@ using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
-using PolicyDesk.Domain.SeedWorks;
 using PolicyDesk.Domain.Security.Tokens;
 using PolicyDesk.Infrastructure.Configuration;
 
 namespace PolicyDesk.Infrastructure.Security.Tokens;
 
-internal sealed class JwtAccessTokenGenerator(IOptions<JwtOptions> options, BusinessClock clock) : IAccessTokenGenerator
+internal sealed class JwtAccessTokenGenerator(IOptions<JwtOptions> options) : IAccessTokenGenerator
 {
     private readonly JsonWebTokenHandler _handler = new();
 
     public string Generate(Guid userId)
     {
         var jwtOptions = options.Value;
-        var issuedAt = clock.UtcNow;
-        var expiresAt = issuedAt.AddMinutes(jwtOptions.ExpirationMinutes);
 
         var descriptor = new SecurityTokenDescriptor
         {
@@ -27,9 +24,7 @@ internal sealed class JwtAccessTokenGenerator(IOptions<JwtOptions> options, Busi
             ]),
             Issuer = jwtOptions.Issuer,
             Audience = jwtOptions.Audience,
-            IssuedAt = issuedAt,
-            NotBefore = issuedAt,
-            Expires = expiresAt,
+            Expires = DateTime.UtcNow.AddMinutes(jwtOptions.ExpirationMinutes),
             SigningCredentials = new SigningCredentials(jwtOptions.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
         };
 
