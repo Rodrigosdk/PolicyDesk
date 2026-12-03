@@ -26,6 +26,7 @@ public class RegisterUserUseCaseTests
 
         result.ShouldNotBeNull();
         result.Nome.ShouldBe(request.Nome);
+        result.Token.AccessToken.ShouldNotBeNullOrWhiteSpace();
     }
 
     [Fact(DisplayName = nameof(Deve_LancarValidacao_Quando_JaExistirUsuarioAtivoComMesmoEmail))]
@@ -136,6 +137,7 @@ public class RegisterUserUseCaseTests
             usersReadOnlyRepositoryBuilder.Build(),
             new PasswordHashingBuilder().Build(),
             UnitOfWorkBuilder.Build(),
-            LoggerBuilder.Build<RegisterUserUseCase>());
+            LoggerBuilder.Build<RegisterUserUseCase>(),
+            AccessTokenGeneratorBuilder.Build());
     }
 }

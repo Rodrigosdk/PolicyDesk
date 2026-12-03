@@ -21,7 +21,7 @@ public class JwtAccessTokenGeneratorTests
 
         var accessToken = CreateGenerator(options).Generate(userId);
 
-        var result = await ValidateAsync(accessToken.Token, options);
+        var result = await ValidateAsync(accessToken, options);
         result.IsValid.ShouldBeTrue();
         result.Claims[JwtRegisteredClaimNames.Sub].ShouldBe(userId.ToString());
         result.Claims.ShouldContainKey(JwtRegisteredClaimNames.Jti);
@@ -37,8 +37,7 @@ public class JwtAccessTokenGeneratorTests
         var accessToken = CreateGenerator(options, clock).Generate(Guid.NewGuid());
 
         var expectedExpiration = clock.UtcNow.AddMinutes(options.ExpirationMinutes);
-        accessToken.ExpiresAt.ShouldBe(expectedExpiration);
-        new JsonWebToken(accessToken.Token).ValidTo.ShouldBe(expectedExpiration, TimeSpan.FromSeconds(1));
+        new JsonWebToken(accessToken).ValidTo.ShouldBe(expectedExpiration, TimeSpan.FromSeconds(1));
     }
 
     [Fact(DisplayName = nameof(Deve_GerarTokensDiferentes_Quando_GerarDuasVezesParaOMesmoUsuario))]
@@ -51,7 +50,7 @@ public class JwtAccessTokenGeneratorTests
         var first = generator.Generate(userId);
         var second = generator.Generate(userId);
 
-        first.Token.ShouldNotBe(second.Token);
+        first.ShouldNotBe(second);
     }
 
     [Fact(DisplayName = nameof(Deve_RecusarToken_Quando_ValidarComOutraChave))]
@@ -60,7 +59,7 @@ public class JwtAccessTokenGeneratorTests
     {
         var accessToken = CreateGenerator(JwtOptionsBuilder.Build()).Generate(Guid.NewGuid());
 
-        var result = await ValidateAsync(accessToken.Token, JwtOptionsBuilder.Build());
+        var result = await ValidateAsync(accessToken, JwtOptionsBuilder.Build());
 
         result.IsValid.ShouldBeFalse();
     }

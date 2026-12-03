@@ -4,6 +4,6 @@ public class ResponseRegisteredUserJson
 {
     public string Nome { get; set; } = string.Empty;
 
-    public ResponseTokenJson Tokens { get; set; } = new();
+    public ResponseTokenJson Token { get; set; } = new();
 }
 

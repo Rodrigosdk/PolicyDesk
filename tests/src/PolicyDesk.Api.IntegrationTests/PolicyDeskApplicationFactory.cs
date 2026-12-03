@@ -38,7 +38,7 @@ public class PolicyDeskApplicationFactory : WebApplicationFactory<Program>, IAsy
     public string CreateAccessToken(Guid? userId = null, DateTimeOffset? issuedAt = null)
     {
         var clock = new BusinessClock(new FakeTimeProvider(issuedAt ?? Clock.GetUtcNow()), BusinessClockBuilder.TimeZone);
-        return new JwtAccessTokenGenerator(Options.Create(Jwt), clock).Generate(userId ?? Guid.NewGuid()).Token;
+        return new JwtAccessTokenGenerator(Options.Create(Jwt), clock).Generate(userId ?? Guid.NewGuid());
     }
 
     public HttpClient Authorize(HttpClient client)

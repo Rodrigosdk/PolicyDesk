@@ -12,7 +12,7 @@ internal sealed class JwtAccessTokenGenerator(IOptions<JwtOptions> options, Busi
 {
     private readonly JsonWebTokenHandler _handler = new();
 
-    public AccessToken Generate(Guid userId)
+    public string Generate(Guid userId)
     {
         var jwtOptions = options.Value;
         var issuedAt = clock.UtcNow;
@@ -33,6 +33,6 @@ internal sealed class JwtAccessTokenGenerator(IOptions<JwtOptions> options, Busi
             SigningCredentials = new SigningCredentials(jwtOptions.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
         };
 
-        return new AccessToken(_handler.CreateToken(descriptor), expiresAt);
+        return _handler.CreateToken(descriptor);
     }
 }

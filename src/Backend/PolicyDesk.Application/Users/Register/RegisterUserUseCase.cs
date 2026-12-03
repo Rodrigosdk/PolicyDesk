@@ -6,6 +6,7 @@ using PolicyDesk.Domain.Entities;
 using PolicyDesk.Domain.Repositories;
 using PolicyDesk.Domain.Repositories.Users;
 using PolicyDesk.Domain.Security.PasswordHashing;
+using PolicyDesk.Domain.Security.Tokens;
 using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
@@ -17,7 +18,8 @@ internal class RegisterUserUseCase(
     IUsersReadOnlyRepository usersReadOnlyRepository,
     IPasswordHashing passwordHashing,
     IUnitOfWork unitOfWork,
-    ILogger<RegisterUserUseCase> logger) : IRegisterUserUseCase
+    ILogger<RegisterUserUseCase> logger,
+    IAccessTokenGenerator accessTokenGenerator) : IRegisterUserUseCase
 {
     public async Task<ResponseRegisteredUserJson> ExecuteAsync(RequestUserJson request, CancellationToken cancellationToken = default)
     {
@@ -34,8 +36,15 @@ internal class RegisterUserUseCase(
         await usersWriteOnlyRepository.AddAsync(user);
         await unitOfWork.CommitAsync(cancellationToken);
         logger.UserRegistered(user.Id);
-
-        return new ResponseRegisteredUserJson { Nome = request.Nome};
+        
+        var accessToken = accessTokenGenerator.Generate(user.Id);
+        
+        return new ResponseRegisteredUserJson { 
+            Nome = request.Nome,
+            Token = new ResponseTokenJson 
+            { 
+                AccessToken = accessToken, 
+            }};
     }
 
     private static void Validate(RequestUserJson request)

@@ -34,7 +34,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     {
         var foreignOptions = JwtOptionsBuilder.Build();
         var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions), BusinessClockBuilder.Build(Factory.Clock.GetUtcNow()))
-            .Generate(Guid.NewGuid()).Token;
+            .Generate(Guid.NewGuid());
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
 
@@ -65,7 +65,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
         var login = await loginResponse.Content.ReadFromJsonAsync<ResponseLoginJson>(TestJson.Options);
         login.ShouldNotBeNull();
 
-        var response = await GetWithToken(ProtectedUri, login.Token);
+        var response = await GetWithToken(ProtectedUri, login.Token.AccessToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }

@@ -25,8 +25,8 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         var login = await response.Content.ReadFromJsonAsync<ResponseLoginJson>(TestJson.Options);
         login.ShouldNotBeNull();
         login.Nome.ShouldBe(registration.Nome.Trim());
-        login.ExpiraEm.ShouldBe(Factory.Clock.GetUtcNow().UtcDateTime.AddMinutes(Factory.Jwt.ExpirationMinutes));
-        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(login.Token, new TokenValidationParameters
+        new JsonWebToken(login.Token.AccessToken).ValidTo.ShouldBe(Factory.Clock.GetUtcNow().UtcDateTime.AddMinutes(Factory.Jwt.ExpirationMinutes), TimeSpan.FromSeconds(1));
+        var validation = await new JsonWebTokenHandler().ValidateTokenAsync(login.Token.AccessToken, new TokenValidationParameters
         {
             ValidIssuer = Factory.Jwt.Issuer,
             ValidAudience = Factory.Jwt.Audience,

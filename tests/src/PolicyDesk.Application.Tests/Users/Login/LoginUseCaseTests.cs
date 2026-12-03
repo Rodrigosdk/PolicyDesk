@@ -26,8 +26,7 @@ public class LoginUseCaseTests
         var result = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build(user.Email, password));
 
         result.Nome.ShouldBe(user.Name);
-        result.Token.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
-        result.ExpiraEm.ShouldBe(AccessTokenGeneratorBuilder.ExpiresAt);
+        result.Token.AccessToken.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
     }
 
     [Fact(DisplayName = nameof(Deve_RetornarToken_Quando_EmailTiverMaiusculasOuEspacos))]
@@ -40,7 +39,7 @@ public class LoginUseCaseTests
 
         var result = await useCase.ExecuteAsync(RequestLoginJsonBuilder.Build($"  {user.Email.ToUpperInvariant()} ", password));
 
-        result.Token.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
+        result.Token.AccessToken.ShouldBe(AccessTokenGeneratorBuilder.TokenFor(user.Id));
     }
 
     [Fact(DisplayName = nameof(Deve_LancarNaoAutorizado_Quando_SenhaForIncorreta))]
