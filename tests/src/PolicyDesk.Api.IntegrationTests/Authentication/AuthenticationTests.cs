@@ -95,7 +95,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     public async Task Deve_PermitirAcesso_Quando_UsarTokenRecebidoAoEntrar()
     {
         var registration = RequestUserJsonBuilder.Build();
-        (await PostWithoutToken("/api/autenticacao/registrar", registration)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await PostWithoutToken("/api/usuarios", registration)).StatusCode.ShouldBe(HttpStatusCode.Created);
         var loginResponse = await PostWithoutToken(
             "/api/autenticacao/entrar",
             RequestLoginJsonBuilder.Build(registration.Email, registration.Senha));
@@ -134,7 +134,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
         var paths = document.GetProperty("paths");
         paths.GetProperty("/api/segurados").GetProperty("get").TryGetProperty("security", out _).ShouldBeTrue();
         paths.GetProperty("/api/autenticacao/entrar").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
-        paths.GetProperty("/api/autenticacao/registrar").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
+        paths.GetProperty("/api/usuarios").GetProperty("post").TryGetProperty("security", out _).ShouldBeFalse();
     }
 
     private async Task<HttpResponseMessage> GetWithToken(string requestUri, string token)

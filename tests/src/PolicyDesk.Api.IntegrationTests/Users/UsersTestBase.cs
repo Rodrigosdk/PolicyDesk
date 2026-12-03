@@ -5,7 +5,7 @@ namespace PolicyDesk.Api.IntegrationTests.Users;
 
 public abstract class UsersTestBase(PolicyDeskApplicationFactory factory) : BaseIntegrationTest(factory)
 {
-    protected const string RegisterUri = "/api/autenticacao/registrar";
+    protected const string RegisterUri = "/api/usuarios";
     protected const string LoginUri = "/api/autenticacao/entrar";
 
     protected Task<User> FindById(Guid id) =>

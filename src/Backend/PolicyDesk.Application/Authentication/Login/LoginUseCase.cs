@@ -9,7 +9,7 @@ using PolicyDesk.Domain.Validations;
 using PolicyDesk.Exception;
 using PolicyDesk.Exception.Exception;
 
-namespace PolicyDesk.Application.Users.Login;
+namespace PolicyDesk.Application.Authentication.Login;
 
 internal class LoginUseCase(
     IUsersReadOnlyRepository usersReadOnlyRepository,

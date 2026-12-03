@@ -1,7 +1,7 @@
 using PolicyDesk.Communication.Requests;
 using PolicyDesk.Communication.Responses;
 
-namespace PolicyDesk.Application.Users.Login;
+namespace PolicyDesk.Application.Authentication.Login;
 
 public interface ILoginUseCase
 {

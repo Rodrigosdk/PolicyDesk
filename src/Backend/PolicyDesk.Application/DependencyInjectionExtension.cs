@@ -13,7 +13,7 @@ using PolicyDesk.Application.Policyholders.Deactivate;
 using PolicyDesk.Application.Policyholders.Listing;
 using PolicyDesk.Application.Policyholders.Register;
 using PolicyDesk.Application.Policyholders.Update;
-using PolicyDesk.Application.Users.Login;
+using PolicyDesk.Application.Authentication.Login;
 using PolicyDesk.Application.Users.Register;
 
 [assembly: InternalsVisibleTo("PolicyDesk.Application.Tests")]
