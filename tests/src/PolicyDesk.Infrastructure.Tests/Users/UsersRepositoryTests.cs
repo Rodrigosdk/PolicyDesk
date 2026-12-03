@@ -114,6 +114,35 @@ public class UsersRepositoryTests(PostgreSqlInfrastructureFixture fixture) : Use
         (await CreateRepository(dbContext).ExistActiveUserWithEmailAsync(user.Email)).ShouldBeFalse();
     }
 
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioExistente_Quando_UsuarioEstiverAtivo))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioExistente_Quando_UsuarioEstiverAtivo()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+        var user = await SaveUser(dbContext);
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(user.Id)).ShouldBeTrue();
+    }
+
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioInexistente_Quando_UsuarioEstiverInativo))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioInexistente_Quando_UsuarioEstiverInativo()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+        var user = await SaveInactiveUser(dbContext);
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(user.Id)).ShouldBeFalse();
+    }
+
+    [Fact(DisplayName = nameof(Deve_IndicarUsuarioInexistente_Quando_IdNaoEstiverCadastrado))]
+    [Trait("Infrastructure", "UsersRepository - Id")]
+    public async Task Deve_IndicarUsuarioInexistente_Quando_IdNaoEstiverCadastrado()
+    {
+        await using var dbContext = Fixture.CreateDbContext();
+
+        (await CreateRepository(dbContext).ExistActiveUserWithGuidAsync(Guid.NewGuid())).ShouldBeFalse();
+    }
+
     [Fact(DisplayName = nameof(Deve_RecusarCadastro_Quando_JaExistirUsuarioAtivoComMesmoEmail))]
     [Trait("Infrastructure", "UsersRepository - Email")]
     public async Task Deve_RecusarCadastro_Quando_JaExistirUsuarioAtivoComMesmoEmail()

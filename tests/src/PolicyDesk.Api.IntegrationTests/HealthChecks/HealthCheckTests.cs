@@ -34,7 +34,10 @@ public class HealthCheckTests(PolicyDeskApplicationFactory factory) : IClassFixt
                 }));
         });
 
-        var response = await app.CreateClient().GetAsync("/health");
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+
+        var response = await client.GetAsync("/health");
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await response.Content.ReadAsStringAsync()).ShouldBe("Unhealthy");

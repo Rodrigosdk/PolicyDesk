@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using CommonTestUtilities.Entities;
 using CommonTestUtilities.Requests;
 using CommonTestUtilities.Security;
 using Microsoft.AspNetCore.Hosting;
@@ -36,7 +37,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     {
         var foreignOptions = JwtOptionsBuilder.Build();
         var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
-            .Generate(Guid.NewGuid());
+            .Generate(Factory.AuthenticatedUserId);
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
 
@@ -49,7 +50,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     {
         var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, issuer: "PolicyDesk.OutroEmissor");
         var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
-            .Generate(Guid.NewGuid());
+            .Generate(Factory.AuthenticatedUserId);
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
 
@@ -62,9 +63,51 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
     {
         var foreignOptions = JwtOptionsBuilder.Build(Factory.Jwt.SigningKey, audience: "PolicyDesk.OutraAudiencia");
         var foreignToken = new JwtAccessTokenGenerator(Options.Create(foreignOptions))
-            .Generate(Guid.NewGuid());
+            .Generate(Factory.AuthenticatedUserId);
 
         var response = await GetWithToken(ProtectedUri, foreignToken);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenNaoExistir))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenNaoExistir()
+    {
+        var token = Factory.CreateAccessToken(Guid.NewGuid());
+
+        var response = await GetWithToken(ProtectedUri, token);
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenEstiverInativo))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioDoTokenEstiverInativo()
+    {
+        var user = UserBuilder.Build();
+        user.Deactivate();
+        DbContext.Users.Add(user);
+        await DbContext.SaveChangesAsync();
+
+        var response = await GetWithToken(ProtectedUri, Factory.CreateAccessToken(user.Id));
+
+        await ShouldBeAuthenticationRequired(response);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_TokenNaoTiverUsuario))]
+    [Trait("Integration", "Autenticação - Acesso")]
+    public async Task Deve_RetornarNaoAutorizado_Quando_TokenNaoTiverUsuario()
+    {
+        var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = Factory.Jwt.Issuer,
+            Audience = Factory.Jwt.Audience,
+            Expires = DateTime.UtcNow.AddMinutes(JwtOptionsBuilder.ExpirationMinutes),
+            SigningCredentials = new SigningCredentials(Factory.Jwt.CreateSigningKey(), SecurityAlgorithms.HmacSha256)
+        });
+
+        var response = await GetWithToken(ProtectedUri, token);
 
         await ShouldBeAuthenticationRequired(response);
     }
@@ -76,7 +119,7 @@ public class AuthenticationTests(PolicyDeskApplicationFactory factory) : BaseInt
         var expiresAt = DateTime.UtcNow.AddMinutes(-10);
         var expiredToken = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString())]),
+            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, Factory.AuthenticatedUserId.ToString())]),
             Issuer = Factory.Jwt.Issuer,
             Audience = Factory.Jwt.Audience,
             IssuedAt = expiresAt.AddMinutes(-JwtOptionsBuilder.ExpirationMinutes),

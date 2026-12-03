@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using PolicyDesk.Api.Errors;
+using PolicyDesk.Domain.Repositories.Users;
 using PolicyDesk.Exception;
 using PolicyDesk.Infrastructure.Configuration;
 
@@ -31,13 +34,34 @@ public static class AuthenticationSetup
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.Zero
                 };
-                options.Events = new JwtBearerEvents { OnChallenge = WriteUnauthorizedProblemAsync };
+                options.Events = new JwtBearerEvents
+                {
+                    OnChallenge = WriteUnauthorizedProblemAsync,
+                    OnTokenValidated = EnsureActiveUserAsync
+                };
             });
 
         services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         return services;
+    }
+
+    private static async Task EnsureActiveUserAsync(TokenValidatedContext context)
+    {
+        var subject = context.Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                      ?? context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(subject, out var userId))
+        {
+            context.Fail(ResourcesMessageException.AUTHENTICATION_REQUIRED);
+            return;
+        }
+
+        var usersReadOnlyRepository = context.HttpContext.RequestServices.GetRequiredService<IUsersReadOnlyRepository>();
+
+        if (!await usersReadOnlyRepository.ExistActiveUserWithGuidAsync(userId, context.HttpContext.RequestAborted))
+            context.Fail(ResourcesMessageException.AUTHENTICATION_REQUIRED);
     }
 
     private static async Task WriteUnauthorizedProblemAsync(JwtBearerChallengeContext context)

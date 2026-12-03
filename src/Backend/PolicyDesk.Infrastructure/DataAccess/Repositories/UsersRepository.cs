@@ -33,6 +33,11 @@ internal sealed class UsersRepository(PolicyDeskDbContext dbContext) :
             (exceptUserId == null || user.Id != exceptUserId), cancellationToken);
     }
 
+    public Task<bool> ExistActiveUserWithGuidAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return dbContext.Users.AnyAsync(user => user.Id == userId, cancellationToken);
+    }
+
     public Task<User?> GetByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return dbContext.Users.FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
