@@ -18,7 +18,11 @@ builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 
 builder.AddObservability();
 builder.Services.AddErrorHandling();
 
-builder.Services.AddControllers(options => options.Filters.Add<ExceptionFilter>()).AddJsonOptions(options =>
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<ExceptionFilter>();
+    options.UseLocalizedModelBindingMessages();
+}).AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.Converters.Add(new StringConverter());
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());

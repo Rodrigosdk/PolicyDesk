@@ -44,6 +44,19 @@ public class LocalizationTests(PolicyDeskApplicationFactory factory) : IClassFix
         body.ShouldContain("The name must have at most 150 characters.");
     }
 
+    [Fact(DisplayName = nameof(Deve_TraduzirErroDeLeituraDaUrl_Quando_AcceptLanguageForIngles))]
+    [Trait("Integration", "Localização")]
+    public async Task Deve_TraduzirErroDeLeituraDaUrl_Quando_AcceptLanguageForIngles()
+    {
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("en");
+
+        var response = await client.GetAsync("/api/apolices?status=Foo");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("Invalid policy status.");
+    }
+
     private async Task<string> RegisterWithInvalidCpf(string? language) =>
         await Send(RequestPolicyholderJsonBuilder.Build(cpf: "111.111.111-11"), language);
 
