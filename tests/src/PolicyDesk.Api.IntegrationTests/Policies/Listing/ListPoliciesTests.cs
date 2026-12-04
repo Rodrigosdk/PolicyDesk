@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using PolicyDesk.Communication.Responses;
 using PolicyDesk.Communication.Enums;
+using PolicyDesk.Exception;
 using Shouldly;
 
 namespace PolicyDesk.Api.IntegrationTests.Policies.Listing;
@@ -93,6 +94,28 @@ public class ListPoliciesTests(PolicyDeskApplicationFactory factory) : PoliciesT
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Theory(DisplayName = nameof(Deve_RetornarStatusInvalido_Quando_StatusNaoExistir))]
+    [Trait("Integration", "Policies - Listagem")]
+    [InlineData("Foo")]
+    [InlineData("99")]
+    public async Task Deve_RetornarStatusInvalido_Quando_StatusNaoExistir(string status)
+    {
+        var response = await Get($"/api/apolices?status={status}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadErrors(response)).ShouldBe([ResourcesMessageException.INVALID_POLICY_STATUS]);
+    }
+
+    [Fact(DisplayName = nameof(Deve_RetornarRequisicaoInvalida_Quando_PaginaNaoForNumero))]
+    [Trait("Integration", "Policies - Listagem")]
+    public async Task Deve_RetornarRequisicaoInvalida_Quando_PaginaNaoForNumero()
+    {
+        var response = await Get("/api/apolices?pagina=abc");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadErrors(response)).ShouldBe([ResourcesMessageException.INVALID_REQUEST]);
+    }
+
     [Fact(DisplayName = nameof(Deve_SerializarStatusComoTexto_Quando_BuscarPorId))]
     [Trait("Integration", "Policies - Listagem")]
     public async Task Deve_SerializarStatusComoTexto_Quando_BuscarPorId()
@@ -115,6 +138,12 @@ public class ListPoliciesTests(PolicyDeskApplicationFactory factory) : PoliciesT
         var response = await Get($"/api/apolices/{Guid.NewGuid()}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    private static async Task<List<string>> ReadErrors(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString()!).ToList();
     }
 
     private async Task<ResponsePagedJson<ResponsePolicyJson>> ReadPage(string requestUri)

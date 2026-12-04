@@ -14,7 +14,6 @@ public class UsersController : ControllerBase
     [AllowAnonymous]
     [ProducesResponseType<ResponseRegisteredUserJson>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, ProblemJson.ContentType)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, ProblemJson.ContentType)]
     public async Task<IActionResult> Register(
         [FromBody] RequestUserJson request,
         [FromServices] IRegisterUserUseCase useCase,

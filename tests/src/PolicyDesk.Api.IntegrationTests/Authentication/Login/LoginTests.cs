@@ -59,6 +59,21 @@ public class LoginTests(PolicyDeskApplicationFactory factory) : UsersTestBase(fa
         await ShouldBeInvalidCredentials(response);
     }
 
+    [Fact(DisplayName = nameof(Deve_PreservarEspacosDaSenha_Quando_CadastrarEEntrar))]
+    [Trait("Integration", "Autenticação - Login")]
+    public async Task Deve_PreservarEspacosDaSenha_Quando_CadastrarEEntrar()
+    {
+        const string password = "  Senha  com espaços  ";
+        var registration = RequestUserJsonBuilder.Build(password: password);
+        (await PostWithoutToken(RegisterUri, registration)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var exact = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build(registration.Email, password));
+        var collapsed = await PostWithoutToken(LoginUri, RequestLoginJsonBuilder.Build(registration.Email, "Senha com espaços"));
+
+        exact.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await ShouldBeInvalidCredentials(collapsed);
+    }
+
     [Fact(DisplayName = nameof(Deve_RetornarNaoAutorizado_Quando_UsuarioEstiverInativo))]
     [Trait("Integration", "Autenticação - Login")]
     public async Task Deve_RetornarNaoAutorizado_Quando_UsuarioEstiverInativo()
