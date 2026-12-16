@@ -372,24 +372,23 @@ flowchart LR
 | Workflow | Quando roda | O que faz |
 | --- | --- | --- |
 | `ci.yml` | PRs para `main`/`developer`, push em `developer` | Build com analisadores como erro, auditoria de pacotes vulneráveis, todos os testes (com Testcontainers) e relatório de cobertura no resumo da execução |
-| `cd.yml` | Push em `main` ou manual | Reaproveita o CI, gera o bundle de migrations e a imagem Docker (publicada no `ghcr.io`), aplica o `infra/main.bicep` quando ele ou o `infra/bootstrap.sh` mudam e faz o deploy no environment `production` |
+| `cd.yml` | Push em `main` ou manual | Reaproveita o CI, gera o bundle de migrations e a imagem Docker (publicada no `ghcr.io`) e faz o deploy no environment `production` |
 | `codeql.yml` | PRs, pushes e semanalmente | Análise estática de segurança do código C# |
 | `dependabot.yml` | Semanalmente | PRs de atualização de NuGet, Actions e imagens Docker, agrupados |
 
 **Decisões:**
 
-- **Sem segredos de longa duração**: o login na Azure usa OIDC (federated credentials); a identidade só tem `Contributor` no resource group do projeto, necessário para o CD aplicar o Bicep.
+- **Sem segredos de longa duração**: o login na Azure usa OIDC (federated credentials); a identidade só tem `Contributor` no resource group do projeto.
 - **Build once, deploy many**: a imagem testada é a mesma que vai para produção, gerada pelo mesmo `docker/Dockerfile` usado localmente e identificada pelo SHA do commit.
 - **Migrations fora da inicialização**: um *migrations bundle* do EF Core é aplicado antes do deploy, então a API em produção nunca altera o schema ao subir.
-- **Infraestrutura como código**: o banco, o plano F1 e o Web App estão descritos em [`infra/main.bicep`](infra/main.bicep).
+- **Infraestrutura fora do pipeline**: o banco, o plano F1 e o Web App são provisionados à parte, fora deste repositório; o CD só publica a imagem e aplica as migrations.
 
 ### Primeiro deploy
 
-Com o Azure CLI e o GitHub CLI autenticados (`az login` e `gh auth login`), um único comando provisiona o PostgreSQL Flexible Server, o plano F1 e o Web App, e configura no GitHub o environment `production`, os secrets e a variável:
+O PostgreSQL Flexible Server, o plano F1 e o Web App precisam existir antes do primeiro deploy, assim como o environment `production` no GitHub com:
 
-```bash
-./infra/bootstrap.sh
-```
+- **secrets**: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` e `DATABASE_CONNECTION_STRING`;
+- **variável**: `AZURE_WEBAPP_NAME`.
 
 Depois, basta fazer merge em `main`. Detalhes, variáveis opcionais e problemas comuns na [wiki](https://github.com/Rodrigosdk/PolicyDesk/wiki/CI-CD-e-Deploy).
 
